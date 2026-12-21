@@ -150,6 +150,9 @@ const grassMat = new THREE.MeshStandardMaterial({ map: noiseTex('#4c7d3a', '20,6
 const concreteMat = new THREE.MeshStandardMaterial({ map: noiseTex('#8d8d8a', '40,40,40', [4, 8]), roughness: 0.95 });
 const roadMat = new THREE.MeshStandardMaterial({ map: noiseTex('#3b3c3f', '90,90,90', [40, 2]), roughness: 0.9 });
 
+function photo(m, k, rx, ry) { if (TEST || !globalThis.TEX) return m; const t = new THREE.TextureLoader().load(TEX[k]); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; m.map = t; m.bumpMap = t; m.bumpScale = 0.6; m.color.set(0xffffff); return m; }
+photo(floorHouse, 'wood', 6, 5); photo(floorLobby, 'wood', 8, 6); photo(grassMat, 'grass', 90, 90);
+[M.woodD, M.woodM, M.woodL].forEach((m, i) => { photo(m, 'wood', 1, 1); m.color.set([0x8a7060, 0xcbb29c, 0xffffff][i]); });
 // ---------------- lights ----------------
 const hemi = new THREE.HemisphereLight(0xdfeaff, 0x7a6a50, 0.95); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
@@ -359,7 +362,7 @@ function buildOutside() {
   box(0, 0, 11.4, 5, 0.12, 2.4, M.woodM, { solid: false }); box(-2.3, 0, 11.6, 0.2, 2.8, 0.2, M.white, { solid: false }); box(2.3, 0, 11.6, 0.2, 2.8, 0.2, M.white, { solid: false }); box(0, 2.8, 11.6, 5, 0.2, 2.6, M.trim, { solid: false });
   // boundary (invisible)
   const inv = M.hidden;
-  box(0, 0, -30, 90, 6, 1, inv); box(0, 0, 46, 90, 6, 1, inv); box(-42, 0, 8, 1, 6, 80, inv); box(42, 0, 8, 1, 6, 80, inv);
+  box(0, 0, -30, 90, 6, 1, inv); box(0, 0, 60, 90, 6, 1, inv); box(-42, 0, 15, 1, 6, 92, inv); box(42, 0, 15, 1, 6, 92, inv); plane(90, 4, concreteMat, 0, 0.007, 46, 0, -Math.PI / 2);
   // fences
   for (let x = -30; x <= 30; x += 2) { box(x, 0, -24, 0.12, 1.3, 0.12, M.woodL, { solid: false }); }
   box(0, 0.9, -24, 60, 0.1, 0.06, M.woodL, { solid: false });
@@ -406,7 +409,7 @@ const lobbyUI = {};
 function buildLobby() {
   const cx = LOBBY.cx, cz = LOBBY.cz, W = 32, D = 24, H = 6.5;
   plane(W, D, floorLobby, cx, 0.002, cz, 0, -Math.PI / 2);
-  const wm = mat(0x6f4a58, 0.9); // warm plum walls like the reference
+  const wm = photo(new THREE.MeshStandardMaterial({ roughness: 0.95 }), 'brick', 10, 3); // warm plum walls like the reference
   box(cx, 0, cz - D / 2, W, H, 0.4, wm); box(cx, 0, cz + D / 2, W, H, 0.4, wm);
   box(cx - W / 2, 0, cz, 0.4, H, D, wm); box(cx + W / 2, 0, cz, 0.4, H, D, wm);
   box(cx, H, cz, W + 0.8, 0.3, D + 0.8, mat(0x4a3224, 0.8));
@@ -504,13 +507,23 @@ function makeGun(key, opt = {}) {
     m.position.set(x, y, z); if (rx) m.rotation.x = rx; m.castShadow = true; g.add(m);
   }
   const ry = def.rail;
-  if (opt.sight === 1) { // holographic: boxy frame with glowing reticle
-    const fr = new THREE.Mesh(bgeo(.05, .05, .07), M.black); fr.position.set(0, ry + .035, -.1); g.add(fr);
-    const gl = new THREE.Mesh(bgeo(.034, .036, .006), new THREE.MeshBasicMaterial({ color: 0x66ddff, transparent: true, opacity: 0.45 })); gl.position.set(0, ry + .04, -.138); g.add(gl);
-    const ret = new THREE.Mesh(new THREE.RingGeometry(.006, .009, 12), new THREE.MeshBasicMaterial({ color: 0xff3030, side: THREE.DoubleSide })); ret.position.set(0, ry + .04, -.142); g.add(ret);
-  } else if (opt.sight === 2) { // red dot: small tube
-    const tb = new THREE.Mesh(new THREE.CylinderGeometry(.017, .017, .085, 12), M.black); tb.rotation.x = Math.PI / 2; tb.position.set(0, ry + .035, -.1); g.add(tb);
-    const dt = new THREE.Mesh(new THREE.SphereGeometry(.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020 })); dt.position.set(0, ry + .035, -.145); g.add(dt);
+  const sy = ry + 0.045;
+  const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  const lens = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
+  const red = new THREE.MeshBasicMaterial({ color: 0xff2020, side: THREE.DoubleSide, toneMapped: false });
+  if (opt.sight === 1) {
+    part(bgeo(.046, .016, .08), M.black, 0, ry + .012, -.1);
+    [-.025, .025].forEach(x => part(bgeo(.005, .05, .012), M.black, x, sy, -.13));
+    part(bgeo(.055, .006, .02), M.black, 0, sy + .027, -.13);
+    part(new THREE.PlaneGeometry(.045, .046), lens(0x88ccff), 0, sy, -.13);
+    part(new THREE.RingGeometry(.0055, .0068, 24), red, 0, sy, -.131); part(new THREE.CircleGeometry(.0012, 8), red, 0, sy, -.131);
+  } else if (opt.sight === 2) {
+    part(bgeo(.025, .025, .045), M.black, 0, ry + .012, -.1);
+    part(new THREE.CylinderGeometry(.023, .023, .065, 24, 1, true), mat(0x151517, .4, .6, { side: THREE.DoubleSide }), 0, sy, -.1).rotation.x = Math.PI / 2;
+    part(new THREE.CircleGeometry(.021, 24), lens(0xffaa66), 0, sy, -.13); part(new THREE.CircleGeometry(.0016, 10), red, 0, sy, -.129);
+  } else {
+    [-.011, .011].forEach(x => part(bgeo(.008, .05, .01), M.black, x, sy - .022, 0));
+    part(bgeo(.004, .06, .006), M.black, 0, sy - .03, def.muz[1] + .08);
   }
   const muz = V3(0, def.muz[0], def.muz[1]);
   if (opt.supp) {
@@ -634,7 +647,7 @@ function buildBody(ch, team) {
   const g = new THREE.Group(); ch.group = g;
   const fur = mat(FUR[team], 0.95), chestM = mat(CHEST[team], 0.95), tc = mat(TEAMC[team], 0.5);
   const add = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-  const torso = add(new THREE.SphereGeometry(0.3, 16, 12), fur, 0, 1.05, 0); torso.scale.set(1, 1.15, 0.7);
+  const torso = add(new THREE.SphereGeometry(0.3, 16, 12), fur, 0, 1.05, 0); torso.scale.set(1.3, 1.15, 0.85); add(new THREE.CylinderGeometry(0.27, 0.15, 0.45, 16), fur, 0, 0.78, 0);
   const cp = add(new THREE.SphereGeometry(0.22, 12, 10), chestM, 0, 1.08, -0.1); cp.scale.set(1, 1.2, 0.4);
   const head = new THREE.Group(); head.position.set(0, 1.58, -0.02); g.add(head); ch.head = head;
   add(new THREE.SphereGeometry(0.2, 18, 14), fur, 0, 0, 0, head);
@@ -659,7 +672,7 @@ function buildBody(ch, team) {
     add(new THREE.SphereGeometry(0.08, 10, 8), fur, 0, 0, 0, a);
     return a;
   });
-  ch.legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.14, 0.62, 0); g.add(l); add(new THREE.CylinderGeometry(0.1, 0.08, 0.55, 8), fur, 0, -0.3, 0, l); add(bgeo(0.14, 0.07, 0.24), fur, 0, -0.6, -0.04, l); return l; });
+  ch.legs = []; [].map(s => { const l = new THREE.Group(); l.position.set(s * 0.14, 0.62, 0); g.add(l); add(new THREE.CylinderGeometry(0.1, 0.08, 0.55, 8), fur, 0, -0.3, 0, l); add(bgeo(0.14, 0.07, 0.24), fur, 0, -0.6, -0.04, l); return l; });
   const hb = (zone, geo, parent, x, y, z) => { const m = new THREE.Mesh(geo, M.hidden); m.position.set(x, y, z); m.userData = { ch, zone }; parent.add(m); ch.hitboxes.push(m); return m; };
   ch.headBox = hb('head', new THREE.SphereGeometry(0.26, 8, 6), head, 0, 0, 0);
   hb('body', bgeo(0.62, 0.62, 0.42), g, 0, 1.05, 0);
@@ -678,7 +691,7 @@ function buildBody(ch, team) {
 function animateChar(ch, dt, speed, aiming) {
   const g = ch.group; ch.phase = (ch.phase || 0) + speed * dt * 2.2;
   const sw = Math.sin(ch.phase) * Math.min(1, speed / 3);
-  ch.legs[0].rotation.x = sw * 0.7; ch.legs[1].rotation.x = -sw * 0.7;
+  
   const target = aiming ? 1.45 : 0;
   ch.arms.forEach((a, i) => {
     const swing = aiming ? 0 : (i ? sw : -sw) * 0.5;
@@ -692,7 +705,7 @@ const opts = { stick: true };
 let state = 'LOADING', stateT = 0, roundT = 150, delivered = 0, frozenT = 0, endT = 0, lastRound = null, time = 0;
 const chars = []; let player = null; const bags = [];
 const GRACE = 6, ROUND_LEN = 150, INTERMISSION = 30, END_LEN = 9;
-const MOONK_SPOTS = [[-8, 20], [-5, 22], [-2, 20], [1, 22], [4, 20], [7, 22], [10, 24]];
+const MOONK_SPOTS = [[-9, 48], [-6, 50], [-3, 48], [0, 50], [3, 48], [6, 50], [9, 48]];
 const GOLA_SPOTS = [[-6, -8], [-6, 8], [-1, -8], [1.5, 5.5], [7, -8], [10, 8.5], [-1, -2]];
 const BAG_HOMES = [[-8, -5], [10, -6], [8, 5.8]];
 const net = { role: 'solo', slot: 0, ping: 0, hc: 1, conn: null, peer: null, clients: [], started: false };
@@ -705,10 +718,10 @@ function toast(t, dur = 3) { const e = toastEl(); if (e) { e.textContent = t; e.
 let vrMsg = '', vrMsgT = 0;
 function say(t, dur = 3) { toast(t, dur); if (net.role === 'host') netEvents.push({ k: 'toast', t, d: dur }); }
 function sayTo(ch, t, dur = 3) { if (ch.isPlayer) toast(t, dur); else if (ch.remote) netEvents.push({ k: 'toast', t, d: dur, s: ch.slot }); }
-function humanCount() { return 1 + chars.filter(c => c.remote).length; }
+function humanCount() { return chars.filter(c => c.active).length; }
 
 function newChar(name, isPlayer) {
-  return { name, isPlayer, alive: true, hp: 100, helmet: 2, vest: 3, kills: 0, team: 0, wKey: 'ak47', wOpt: {}, ammo: 30, reloadT: 0, fireCd: 0, bag: null, pos: V3(), tpos: V3(), yaw: 0, yawT: 0, camY: 1.6, vr: false, hands: null, remote: false, gen: 0, loadout: null, slot: 0, conn: null, attBits: -1, phase: 0, group: null, hitboxes: [], speed: 0, aiming: false, ai: { path: [], thinkT: 0, enemy: null, seenT: 0, burst: 0, rest: 0, anchor: null, wanderT: 0, stuckT: 0, last: V3(), hunter: false, lobbyT: 0, lobbyGoal: null } };
+  return { name, isPlayer, alive: true, hp: 100, helmet: 2, vest: 3, kills: 0, team: 0, wKey: 'ak47', wOpt: {}, ammo: 30, reloadT: 0, fireCd: 0, bag: null, active: false, pos: V3(), tpos: V3(), yaw: 0, yawT: 0, camY: 1.6, vr: false, hands: null, remote: false, gen: 0, loadout: null, slot: 0, conn: null, attBits: -1, phase: 0, group: null, hitboxes: [], speed: 0, aiming: false, ai: { path: [], thinkT: 0, enemy: null, seenT: 0, burst: 0, rest: 0, anchor: null, wanderT: 0, stuckT: 0, last: V3(), hunter: false, lobbyT: 0, lobbyGoal: null } };
 }
 function randomKit(ch) {
   const L = ch.isPlayer ? loadout : (ch.remote && ch.loadout ? ch.loadout : null);
@@ -718,7 +731,7 @@ function randomKit(ch) {
 }
 function restoreChar(ch, team) {
   ch.gen = (ch.gen || 0) + 1; ch.alive = true; ch.hp = 100; ch.helmet = 2; ch.vest = 3; ch.bag = null; ch.aiming = false; ch.ai.enemy = null; ch.ai.path = [];
-  randomKit(ch); buildBody(ch, team);
+  randomKit(ch); if (!ch.active) ch.alive = false; buildBody(ch, team);
 }
 
 // ---------------- path graph (bots) ----------------
@@ -1006,7 +1019,7 @@ function tpChar(c, x, z, yaw) {
 function teleportPlayer(x, z, yaw) {
   rig.rotation.y = yaw; rig.updateMatrix();
   const off = V3(camera.position.x, 0, camera.position.z).applyAxisAngle(V3(0, 1, 0), yaw);
-  rig.position.set(x - off.x, 0, z - off.z); pv.set(0, 0, 0);
+  rig.position.set(x - off.x, 0, z - off.z); pv.set(0, 0, 0); for (const k of ['L', 'R']) if (hands[k]) hands[k].first = true;
   camera.rotation.x = 0;
 }
 function startIntermission() {
@@ -1022,10 +1035,10 @@ function startIntermission() {
 }
 function startRound() {
   setState('TEAM ASSIGNMENT');
-  const order = shuffle(chars.slice());          // 14 players → 7 Moonks + 7 Golas, never manual
+  const order = shuffle(chars.filter(c => c.active)); const half = order.length % 2 && Math.random() < 0.5 ? Math.ceil(order.length / 2) : Math.floor(order.length / 2);
   const ms = MOONK_SPOTS.slice(), gs = GOLA_SPOTS.slice();
   order.forEach((c, i) => {
-    const team = i < 7 ? 0 : 1; restoreChar(c, team);
+    const team = i < half ? 0 : 1; restoreChar(c, team);
     const spot = (team === 0 ? ms : gs).shift();
     c.pos.set(spot[0] + rand(-0.4, 0.4), 0, spot[1] + rand(-0.4, 0.4)); resolveCircle(c.pos, 0.4, 0);
     c.group.rotation.y = team === 0 ? 0 : Math.PI * rand(-0.3, 0.3) + Math.PI * 0.0;
@@ -1058,7 +1071,7 @@ function checkWin() {
 function setupChars() {
   player = newChar('You', true); chars.push(player);
   for (let i = 1; i <= 13; i++) chars.push(newChar('Bot ' + i, false));
-  chars.forEach((c, i) => { c.slot = i; c.team = i % 2; randomKit(c); buildBody(c, c.team); });
+  chars.forEach((c, i) => { c.active = c.alive = c.isPlayer; c.slot = i; c.team = i % 2; randomKit(c); buildBody(c, c.team); });
 }
 // ---------------- networking (PeerJS, host-authoritative) ----------------
 // Public matchmaking without a server: well-known lobby IDs. The first player claims
@@ -1129,15 +1142,14 @@ function startHost(peer) {
   broadcastRoster();
 }
 function pickSlot() {
-  const cand = chars.filter(c => !c.isPlayer && !c.remote); if (!cand.length) return null;
-  if (state === 'ACTIVE' || state === 'ROUND_END') return cand.find(c => !c.alive) || cand[0];
-  return pick(cand);
+  const cand = chars.filter(c => !c.isPlayer && !c.active); if (!cand.length) return null;
+  return cand[0];
 }
 function hostAccept(conn, m) {
   const c = pickSlot();
   if (!c) { try { conn.send({ t: 'full' }); } catch (e) {} setTimeout(() => { try { conn.close(); } catch (e) {} }, 400); return; }
   if ((state === 'ACTIVE' || state === 'ROUND_END') && c.alive) { c.alive = false; c.group.visible = false; dropBag(c); } // joins as a ghost until the next round
-  c.remote = true; c.conn = conn; conn._c = c; c.name = String(m.name || 'Player').slice(0, 14); c.loadout = m.l || null; c.ai.path = [];
+  c.active = true; c.remote = true; c.conn = conn; conn._c = c; c.name = String(m.name || 'Player').slice(0, 14); c.loadout = m.l || null; c.ai.path = [];
   randomKit(c);
   if (state === 'INTERMISSION') { restoreChar(c, c.team); tpChar(c, LOBBY.cx + rand(-8, 8), LOBBY.cz + rand(-4, 8), 0); }
   else tpChar(c, rand(-3, 3), 20, 0);
@@ -1148,9 +1160,9 @@ function hostAccept(conn, m) {
 function hostDrop(c) {
   if (!c.remote) return;
   c.remote = false; c.conn = null; net.clients = net.clients.filter(x => x !== c);
-  c.name = 'Bot ' + c.slot; randomKit(c);
+  c.active = false; c.alive = false; c.group.visible = false; dropBag(c);
   if (state === 'INTERMISSION') restoreChar(c, c.team);
-  broadcastRoster(); toast('A player left — a bot took their slot', 2.5);
+  broadcastRoster(); toast('A player left', 2.5);
 }
 function broadcastRoster() { const m = { t: 'roster', n: chars.map(c => c.name), hc: humanCount() }; hostBroadcast(m); net.hc = humanCount(); }
 function hostBroadcast(m) { for (const c of net.clients) { try { if (c.conn && c.conn.open) c.conn.send(m); } catch (e) {} } }
@@ -1180,12 +1192,12 @@ function packChar(c) {
   const yaw = c.remote ? c.yaw : c.group.rotation.y;
   const cy = c.isPlayer ? camPos.y : (c.remote ? c.camY : c.pos.y + 1.58);
   return [r2(c.pos.x), r2(c.pos.y), r2(c.pos.z), r2(yaw), r2(cy), c.hp, c.helmet, c.vest,
-    (c.alive ? 1 : 0) | (c.aiming ? 2 : 0) | ((c.isPlayer ? renderer.xr.isPresenting : c.vr) ? 4 : 0), c.team, c.gen, WKEYS.indexOf(c.wKey),
+    (c.alive ? 1 : 0) | (c.aiming ? 2 : 0) | ((c.isPlayer ? renderer.xr.isPresenting : c.vr) ? 4 : 0) | (c.active ? 8 : 0), c.team, c.gen, WKEYS.indexOf(c.wKey),
     (c.wOpt.sight || 0) | (c.wOpt.supp ? 4 : 0) | (c.wOpt.laser ? 8 : 0), h];
 }
 function vrHands() {
   if (!renderer.xr.isPresenting || !hands.L || !hands.R) return null;
-  hands.L.ctrl.getWorldPosition(_hp); hands.R.ctrl.getWorldPosition(_hp2);
+  const _hp = hands.L.p, _hp2 = hands.R.p;
   return [r2(_hp.x), r2(_hp.y), r2(_hp.z), r2(_hp2.x), r2(_hp2.y), r2(_hp2.z)];
 }
 function buildSnap() {
@@ -1268,7 +1280,7 @@ function applyChar(c, d) {
   if (c === player && hp < c.hp) hurtFlash();
   if (hel < c.helmet) { if (hel === 0) breakPiece(c, 'helmet'); else sfx.armor(c.pos); }
   if (vest < c.vest) { if (vest === 0) breakPiece(c, 'vest'); else sfx.armor(c.pos); }
-  c.hp = hp; c.helmet = hel; c.vest = vest; c.team = team;
+  c.hp = hp; c.helmet = hel; c.vest = vest; c.team = team; c.active = !!(fl & 8);
   if (c !== player) { c.tpos.set(x, y, z); c.yawT = yaw; c.camY = cy; c.aiming = !!(fl & 2); c.vr = !!(fl & 4); c.hands = h; }
 }
 function smoothChar(c, dt) {
@@ -1368,17 +1380,28 @@ for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i); rig.add(c);
   c.addEventListener('connected', e => {
     const k = e.data.handedness === 'left' ? 'L' : 'R';
-    const h = { ctrl: c, src: e.data, prev: V3(), touching: false, vel: V3(), first: true, trig: false, btn: false, grab: false };
+    const h = { ctrl: c, src: e.data, prev: V3(), touching: false, vel: V3(), p: V3(), first: true, trig: false, btn: false, grab: false };
     hands[k] = h;
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), mat(FUR[player.team] ?? 0x555555, 0.9)); c.add(ball); h.ball = ball;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), mat(FUR[player.team] ?? 0x555555, 0.9)); ball.visible = false; c.add(ball); h.ball = ball;
     const ray = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(), V3(0, 0, -4)]), new THREE.LineBasicMaterial({ color: 0xffe08a })); c.add(ray); h.ray = ray;
     if (k === 'R') { c.add(watch.mesh); gunMode = null; }
   });
   c.addEventListener('disconnected', () => { for (const k of ['L', 'R']) if (hands[k] && hands[k].ctrl === c) hands[k] = null; });
 }
+const ARM = 1.35, HR = 0.07; let anchored = false;
+function solidAt(p) { if (p.y < HR) return true; return colliders.some(c => p.x > c.minx - HR && p.x < c.maxx + HR && p.z > c.minz - HR && p.z < c.maxz + HR && p.y > c.y0 - HR && p.y < c.h + HR); }
+function sweep(a, b) { const n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.03)), d = b.clone().sub(a).divideScalar(n), p = a.clone(); for (let i = 0; i < n; i++) { p.add(d); if (solidAt(p)) return { p: p.sub(d), hit: true }; } return { p, hit: false }; }
+function limb(m, a, b) { m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.y = Math.max(0.05, a.distanceTo(b)); m.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize()); }
+function drawArm(h, side) {
+  const fur = mat(FUR[player.team] ?? 0x555555, 0.95);
+  if (!h.arm) { h.arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 1, 12), fur); h.hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), fur); h.hand.scale.set(1, 0.65, 1.3); scene.add(h.arm, h.hand); }
+  h.arm.material = h.hand.material = fur;
+  const sh = V3(camPos.x, camPos.y - 0.28, camPos.z).addScaledVector(camRight, side * 0.2);
+  limb(h.arm, sh, h.p); h.hand.position.copy(h.p); h.ctrl.getWorldQuaternion(h.hand.quaternion);
+}
 const _hp = V3(), _hp2 = V3(), _gq = new THREE.Quaternion();
 function rotateRigAround(angle) {
-  const pivot = camPos.clone(); rig.position.sub(pivot).applyAxisAngle(V3(0, 1, 0), angle).add(pivot); rig.rotation.y += angle;
+  const pivot = camPos.clone(); rig.position.sub(pivot).applyAxisAngle(V3(0, 1, 0), angle).add(pivot); rig.rotation.y += angle; for (const k of ['L', 'R']) if (hands[k]) hands[k].first = true;
 }
 let snapLock = false;
 function updatePlayerVR(dt) {
@@ -1386,38 +1409,33 @@ function updatePlayerVR(dt) {
   const R = hands.R, L = hands.L;
   const stickR = R && R.src.gamepad ? R.src.gamepad.axes : null;
   if (stickR) { const x = stickR[2] || 0; if (Math.abs(x) > 0.7 && !snapLock) { rotateRigAround(-Math.sign(x) * Math.PI / 6); snapLock = true; } if (Math.abs(x) < 0.3) snapLock = false; }
-  let touching = false, tv = V3(), n = 0;
+  const move = V3(); let n = 0;
   for (const k of ['L', 'R']) {
     const h = hands[k]; if (!h) continue;
-    const gp = h.src.gamepad, grip = !!(gp && gp.buttons[1] && gp.buttons[1].pressed);
-    const lp = h.ctrl.position; if (h.first) { h.prev.copy(lp); h.first = false; }
     h.ctrl.getWorldPosition(_hp);
-    const t = grip && touchesSurface(_hp) && !frozen;
-    if (t && !h.touching) sfx.thud(_hp);
-    h.touching = t;
-    if (t) {
-      const delta = lp.clone().sub(h.prev).applyQuaternion(rig.quaternion);
-      rig.position.sub(delta); touching = true; n++; tv.addScaledVector(delta, -1 / Math.max(dt, 0.004));
-    }
-    h.prev.copy(lp);
+    const want = _hp.clone().sub(camPos).multiplyScalar(ARM).add(camPos);
+    if (h.first || h.p.distanceTo(want) > 1.2) { h.p.copy(want); h.first = false; h.touching = false; }
+    const to = want.clone(); if (h.touching) to.y -= 0.012;
+    const r = sweep(h.p, to);
+    if (r.hit && !frozen) { if (!h.touching) sfx.thud(r.p); move.add(r.p.clone().sub(want)); n++; }
+    h.touching = r.hit; h.p.copy(r.p);
   }
-  if (touching) { tv.divideScalar(n); if (tv.length() > 9) tv.setLength(9); pv.lerp(tv, 0.45); }
+  if (n) { move.divideScalar(n); if (move.length() > 0.25) move.setLength(0.25); rig.position.add(move); pv.lerp(move.divideScalar(Math.max(dt, 0.004)), 0.35); if (pv.length() > 8) pv.setLength(8); anchored = true; }
   else {
-    pv.y -= 14 * dt;
-    if (grounded) { const f = Math.exp(-5 * dt); pv.x *= f; pv.z *= f; }
+    if (anchored && pv.length() > 2) pv.multiplyScalar(1.15).clampLength(0, 8.5);
+    anchored = false; pv.y -= 9.8 * dt;
+    if (grounded) { const f = Math.exp(-8 * dt); pv.x *= f; pv.z *= f; }
     rig.position.addScaledVector(pv, dt);
-    if (opts.stick && L && L.src.gamepad && !frozen) {
-      const ax = L.src.gamepad.axes, sx = ax[2] || 0, sz = ax[3] || 0;
-      if (Math.abs(sx) + Math.abs(sz) > 0.15) { const f = V3(camFwd.x, 0, camFwd.z).normalize(), r = V3(camRight.x, 0, camRight.z).normalize(); rig.position.addScaledVector(f, -sz * 3.4 * dt).addScaledVector(r, sx * 3.4 * dt); }
-    }
   }
   rig.updateMatrixWorld(true); updateCam();
-  const p = { x: camPos.x, z: camPos.z }; resolveCircle(p, 0.3, rig.position.y);
+  const p = { x: camPos.x, z: camPos.z }; resolveCircle(p, 0.25, rig.position.y);
   rig.position.x += p.x - camPos.x; rig.position.z += p.z - camPos.z;
   const g = groundAt(camPos.x, camPos.z, rig.position.y + 0.1);
   if (rig.position.y <= g) { rig.position.y = g; if (pv.y < 0) pv.y = 0; grounded = true; } else grounded = false;
   if (rig.position.y > 2.6) { rig.position.y = 2.6; if (pv.y > 0) pv.y = 0; }
   rig.updateMatrixWorld(true); updateCam();
+  for (const k of ['L', 'R']) { const h = hands[k]; if (!h) continue; drawArm(h, k === 'L' ? -1 : 1); }
+  if (R && player.gun) { R.ctrl.updateWorldMatrix(true, false); player.gun.position.copy(R.ctrl.worldToLocal(R.p.clone())); }
   // lobby interaction rays
   for (const k of ['L', 'R']) { const h = hands[k]; if (!h) continue; h.ray.visible = state !== 'ACTIVE'; const gp = h.src.gamepad; const tr = !!(gp && gp.buttons[0] && gp.buttons[0].pressed);
     if (tr && !h.trig && state !== 'ACTIVE') { h.ctrl.getWorldPosition(_hp); h.ctrl.getWorldQuaternion(_gq); useRay(_hp, V3(0, 0, -1).applyQuaternion(_gq)); }
@@ -1484,7 +1502,7 @@ function updatePlayerDesktop(dt) {
   const gun = player.gun;
   if (gun && gunMode === 'desk') {
     adsT += ((ads ? 1 : 0) - adsT) * Math.min(1, dt * 14);
-    const hip = V3(0.2, -0.2, -0.42), aim = V3(0, -(gun.userData.rail + 0.04), -0.3);
+    const hip = V3(0.2, -0.2, -0.42), aim = V3(0, -(gun.userData.rail + 0.045), -0.26);
     gun.position.lerpVectors(hip, aim, adsT); gun.position.z += kick * 0.06; gun.rotation.set(kick * 0.12, 0, 0);
     camera.fov += ((ads ? 55 : 75) - camera.fov) * Math.min(1, dt * 12); camera.updateProjectionMatrix();
     if (player.speed > 1 && grounded && adsT < 0.5) gun.position.y += Math.sin(time * 10) * 0.004;
@@ -1509,6 +1527,7 @@ const vrHud = canvasPanel(1.4, 0.45, 1024, 330, (g, w, h) => {
 vrHud.mesh.position.set(0, 0.34, -1.6); vrHud.mesh.visible = false; camera.add(vrHud.mesh);
 const sec2 = s => Math.max(0, Math.ceil(s));
 function hudTimerText() {
+  if (state === 'INTERMISSION' && net.hc < 2) return 'WAITING FOR PLAYERS (1/2)';
   if (state === 'INTERMISSION') return 'NEXT ROUND IN ' + sec2(stateT);
   if (state === 'ACTIVE') { const s = sec2(roundT); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   if (state === 'ROUND_END') return 'ROUND OVER';
@@ -1520,7 +1539,7 @@ function setTxt(id, t) { if (hud.last[id] !== t) { hud.last[id] = t; $(id).textC
 function updateHud(dt) {
   setTxt('timer', hudTimerText()); setTxt('cash', hudCashText());
   const team = state === 'ACTIVE' || state === 'ROUND_END' ? 'YOU ARE: ' + TEAM_NAME[player.team] + (player.alive ? '' : ' (GHOST)') : 'LOBBY';
-  setTxt('net', net.role === 'solo' ? 'OFFLINE • bots only' : `ONLINE ${net.role.toUpperCase()} • ${net.hc} player${net.hc === 1 ? '' : 's'}` + (net.role === 'client' ? ` • ${net.ping}ms` : ''));
+  setTxt('net', net.role === 'solo' ? 'OFFLINE • cannot start without other players' : `ONLINE ${net.role.toUpperCase()} • ${net.hc} player${net.hc === 1 ? '' : 's'}` + (net.role === 'client' ? ` • ${net.ping}ms` : ''));
   setTxt('team', team); $('team').style.color = state === 'INTERMISSION' ? '#fff' : (player.team === 0 ? '#8fd0ff' : '#ffb070');
   let obj = '';
   if (state === 'ACTIVE') obj = frozenT > 0 && player.team === 0 ? `BREACH IN ${sec2(frozenT)}` : (player.team === 0 ? (player.bag ? 'Deliver the cash to the truck!' : 'Find the 3 cash bags in the house') : 'Stop the Moonks reaching the truck');
@@ -1544,7 +1563,7 @@ function updateHud(dt) {
   const key = state === 'INTERMISSION' ? 'I' + sec2(stateT) : 'A' + delivered + state;
   if (key !== hud.signKey) {
     hud.signKey = key;
-    if (state === 'INTERMISSION') { const s = sec2(stateT); lobbyUI.sign.redraw({ title: 'NEXT ROUND STARTING IN:', big: String(s) }, `Players online ${net.hc}/14 • bots fill empty slots • 7 v 7, teams automatic`); if (s <= 5 && s > 0) sfx.beep(false); if (s === 0) sfx.beep(true); refreshComputer(); }
+    if (state === 'INTERMISSION') { const s = sec2(stateT); lobbyUI.sign.redraw({ title: 'NEXT ROUND STARTING IN:', big: String(s) }, `Players online ${net.hc}/14 • a round needs 2 or more`); if (s <= 5 && s > 0) sfx.beep(false); if (s === 0) sfx.beep(true); refreshComputer(); }
     else lobbyUI.sign.redraw({ title: 'ROUND IN PROGRESS', big: '!!' }, `Cash secured ${delivered}/3`);
   }
 }
@@ -1556,7 +1575,7 @@ function frame(dt) {
   time += dt; updateCam();
   const client = net.role === 'client';
   if (!client) {
-    if (state === 'INTERMISSION') { stateT -= dt; if (stateT <= 0) startRound(); }
+    if (state === 'INTERMISSION') { stateT = humanCount() < 2 ? INTERMISSION : stateT - dt; if (stateT <= 0) startRound(); }
     else if (state === 'ACTIVE') { roundT -= dt; frozenT = Math.max(0, frozenT - dt); }
     else if (state === 'ROUND_END') { endT -= dt; if (endT <= 0) { setState('RETURN TO LOBBY'); startIntermission(); } }
   } else {
@@ -1579,11 +1598,7 @@ function frame(dt) {
     if (c.remote || client) {
       if (!client) { c.fireCd -= dt; if (c.reloadT > 0) { c.reloadT -= dt; if (c.reloadT <= 0) c.ammo = WEAPONS[c.wKey].mag; } c.group.visible = c.alive; }
       smoothChar(c, dt);
-    } else {
-      if (state === 'ACTIVE') { if (c.alive) updateBot(c, dt); }
-      else if (state === 'INTERMISSION') updateLobbyBot(c, dt);
-      c.group.position.copy(c.pos); c.group.visible = c.alive;
-    }
+    } else { c.group.visible = false; continue; }
     animateChar(c, dt, c.speed, c.aiming);
     if (c.gun) { c.gun.userData.flashT -= dt; if (c.gun.userData.flashT <= 0) c.gun.userData.flash.visible = false; updateLaser(c.gun, c.alive); }
   }

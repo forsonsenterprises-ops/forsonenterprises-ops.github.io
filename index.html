@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>MOONKS VS GOLAS</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><meta name="theme-color" content="#2a1c14">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0c0a09;font-family:Arial,Helvetica,sans-serif;color:#fff;user-select:none}
@@ -34,13 +35,15 @@ canvas{display:block}
 <div id="banner"></div>
 <div id="overlay">
 <h1>MOONKS VS GOLAS</h1>
-<p><b>Cash Extraction</b> — 7 Moonks break into the house, steal 3 cash bags and drive them out in the truck. 7 Golas defend for 2:30. Teams are assigned automatically. Dead players become ghosts.</p>
+<p><b>Cash Extraction</b> — Moonks break into the house, steal 3 cash bags and drive them out in the truck. Golas defend for 2:30. Teams are assigned automatically. Dead players become ghosts.</p>
 <p><b>Desktop:</b> <span class="k">WASD</span> move <span class="k">Shift</span> sprint <span class="k">Space</span> jump <span class="k">Mouse</span> look <span class="k">LMB</span> shoot / click computer <span class="k">RMB</span> aim <span class="k">R</span> reload <span class="k">Q</span> drop cash <span class="k">1-6</span> weapon (lobby) <span class="k">F</span> sight <span class="k">V</span> suppressor <span class="k">B</span> laser <span class="k">Enter</span> skip intermission <span class="k">M</span> mute</p>
-<p><b>VR (click “ENTER VR” bottom-right):</b> hold <b>grip</b> while your hand touches a floor, wall or furniture and push/pull yourself — arm-swing movement. <b>Trigger</b> fire • <b>A/B</b> reload • or squeeze left grip at your stomach to grab a magazine and push it into the gun • hold the front of the gun with your left hand for less recoil • left stick: optional walk • right stick: snap-turn.</p>
-<p style="color:#9cc7ef;font-size:14px">Public online lobbies: you are matched automatically. Empty slots are filled by bots until real players join.</p>
+<p><b>VR (click “ENTER VR” bottom-right):</b> swing your arms: push your hands against floors, walls and furniture to move, like Gorilla Tag. <b>Trigger</b> fire • <b>A/B</b> reload • or squeeze left grip at your stomach to grab a magazine and push it into the gun • hold the front of the gun with your left hand for less recoil • right stick: snap-turn.</p>
+<p style="color:#9cc7ef;font-size:14px">Public online lobbies: you are matched automatically. No NPCs: a round starts once 2 or more players are in.</p>
 <p id="netstat" style="color:#9cc7ef"></p><button id="start">PLAY</button>
 </div>
+<script src="./textures.js"></script>
 <script src="./lib/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module" src="./main.js"></script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});</script>
 </body></html>
